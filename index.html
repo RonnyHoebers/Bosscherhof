@@ -117,7 +117,11 @@ input {
     <h2>Voeding registreren</h2>
     <label for="owner">Naam eigenaar</label>
     <input id="owner" maxlength="60" placeholder="Vul je naam in">
-
+<label for="feeding-time">Tijdstip voeding</label>
+<div>
+  <input id="feeding-time" type="time">
+  <button type="button" id="set-current-time">Nu</button>
+</div>
     <div class="buttons">
       <button class="feed" data-feed="morning">
         🌅 Ochtendbrokken
@@ -202,13 +206,27 @@ function localDate() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-function showTime(value) {
-  return new Intl.DateTimeFormat('nl-BE', {
+function currentLocalTime() {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Brussels',
     hour: '2-digit',
-    minute: '2-digit'
-  }).format(new Date(value));
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(new Date());
 }
+
+function showTime(value) {
+  return value ? String(value).slice(0, 5) : '';
+}
+
+const timeInput = document.getElementById('feeding-time');
+const nowButton = document.getElementById('set-current-time');
+
+timeInput.value = currentLocalTime();
+
+nowButton.addEventListener('click', () => {
+  timeInput.value = currentLocalTime();
+});
 
 function showDate(value) {
   return new Intl.DateTimeFormat('nl-BE', {
@@ -243,7 +261,7 @@ async function loadToday() {
 
   const { data, error } = await db
     .from('registrations')
-    .select('feed_type, owner, created_at')
+    .select('feed_type, owner, feeding_time, created_at')
     .eq('feeding_date', localDate());
 
   if (error) {
@@ -271,7 +289,7 @@ async function loadToday() {
     if (record) {
       detail.className = 'done';
       detail.textContent =
-        '✓ Geregistreerd om ' + showTime(record.created_at) +
+        '✓ Geregistreerd om ' + showTime(record.feeding_time) +
         ' door ' + record.owner;
     } else {
       detail.className = 'pending';
@@ -310,11 +328,14 @@ async function register(feed) {
     button.disabled = true;
   });
 
-  const { error } = await db.from('registrations').insert({
-    feed_type: feed,
-    owner: owner,
-    feeding_date: localDate()
-  });
+const feedingTime = timeInput.value || currentLocalTime();
+
+const { error } = await db.from('registrations').insert({
+  feed_type: feed,
+  owner: owner,
+  feeding_date: localDate(),
+  feeding_time: feedingTime
+});
 
   if (error) {
     say(
@@ -353,11 +374,11 @@ $('print').addEventListener('click', async () => {
 
   const { data, error } = await db
     .from('registrations')
-    .select('feed_type, owner, feeding_date, created_at')
+    .select('feed_type, owner, feeding_date, feeding_time, created_at')
     .gte('feeding_date', start)
     .lte('feeding_date', end)
     .order('feeding_date')
-    .order('created_at');
+    .order('feeding_time');
 
   if (error) {
     say('Het maandoverzicht kon niet geladen worden.', true);
@@ -395,7 +416,7 @@ $('print').addEventListener('click', async () => {
       const line = document.createElement('div');
       line.textContent = feed.label + ': ' + (
         record
-          ? showTime(record.created_at) + ' – ' + record.owner
+          ? showTime(record.feeding_time) + ' – ' + record.owner
           : 'Nog niet bevestigd'
       );
       box.append(line);
