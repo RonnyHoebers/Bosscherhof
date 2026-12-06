@@ -290,7 +290,7 @@ async function loadNoHayReports() {
     .order('reported_at', { ascending: false });
 
   if (hayError || reportsError) {
-    status.textContent = 'Controle mislukt. Probeer later opnieuw.';
+    status.textContent = 'Fout: ' + (hayError?.message || reportsError?.message || 'onbekend');
     button.disabled = true;
     return;
   }
