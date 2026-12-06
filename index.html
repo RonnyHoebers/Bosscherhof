@@ -175,7 +175,7 @@ input {
         <label for="month">Kies een maand</label>
         <input type="month" id="month">
       </div>
-      <button class="secondary" id="print">Toon / print</button>
+      <button class="secondary" id="print">Download PDF</button>
     </div>
     <p>Je kunt het overzicht afdrukken of opslaan als PDF.</p>
   </section>
@@ -189,7 +189,7 @@ input {
 <script type="module">
 import { createClient } from
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
+import { jsPDF } from 'https://cdn.jsdelivr.net/npm/jspdf@latest/+esm';
 /* VUL HIER JE SUPABASE-GEGEVENS IN */
 const SUPABASE_URL = 'https://antpxttxekafhtalgwza.supabase.co';
 
@@ -555,9 +555,32 @@ $('print').addEventListener('click', async () => {
   }
 
   $('monthly-panel').hidden = false;
-  setTimeout(() => {
-  window.print();
-}, 500);
+  const pdf = new jsPDF();
+let y = 20;
+
+pdf.setFontSize(18);
+pdf.text($('month-title').textContent, 15, y);
+y += 15;
+
+pdf.setFontSize(11);
+
+document.querySelectorAll('#monthly-list .status').forEach(box => {
+  if (y > 270) {
+    pdf.addPage();
+    y = 20;
+  }
+
+  const lines = box.innerText.split('\n');
+
+  lines.forEach(line => {
+    pdf.text(line, 15, y);
+    y += 7;
+  });
+
+  y += 4;
+});
+
+pdf.save('Bosscherhof-maandoverzicht.pdf');
 });
 
 loadToday();
