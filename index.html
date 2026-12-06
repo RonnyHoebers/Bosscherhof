@@ -259,7 +259,97 @@ function say(text, error = false) {
   $('message').textContent = text;
   $('message').style.color = error ? '#a32e20' : '#24613b';
 }
-return;
+
+async function loadNoHayReports() {
+  const button = $('no-hay-button');
+  const status = $('no-hay-status');
+  const count = $('no-hay-count');
+  const list = $('no-hay-list');
+
+  if (!db) {
+    status.textContent = 'Database niet beschikbaar.';
+    button.disabled = true;
+    return;
+  }
+
+  const today = localDate();
+  const monthStart = today.slice(0, 7) + '-01';
+  const monthEnd = today.slice(0, 7) + '-31';
+
+  const { data: hayData, error: hayError } = await db
+    .from('registrations')
+    .select('feed_type')
+    .eq('feeding_date', today)
+    .eq('feed_type', 'hay');
+
+  const { data: reports, error: reportsError } = await db
+    .from('no_hay_reports')
+    .select('report_date, reported_at, owner')
+    .gte('report_date', monthStart)
+    .lte('report_date', monthEnd)
+    .order('reported_at', { ascending: false });
+
+  if (hayError || reportsError) {
+    status.textContent = 'Controle mislukt. Probeer later opnieuw.';
+    button.disabled = true;
+    return;
+  }
+
+  const alreadyReported = (reports || []).some(
+    report => report.report_date === today
+  );
+  const hayGiven = (hayData || []).length > 0;
+  const afterEight = currentLocalTime() >= '20:00';
+
+  button.disabled = !afterEight || hayGiven || alreadyReported;
+
+  if (!afterEight) {
+    status.textContent = 'De knop is beschikbaar vanaf 20:00 uur.';
+  } else if (hayGiven) {
+    status.textContent = 'Hooi is vandaag geregistreerd. Geen melding mogelijk.';
+  } else if (alreadyReported) {
+    status.textContent = 'Er is vandaag al een melding geregistreerd.';
+  } else {
+    status.textContent = 'Er is vandaag nog geen hooi geregistreerd. Je kunt een melding doen.';
+  }
+
+  count.textContent = (reports || []).length + ' meldingen';
+  list.replaceChildren();
+
+  (reports || []).forEach(report => {
+    const line = document.createElement('p');
+
+    const date = new Intl.DateTimeFormat('nl-BE', {
+      timeZone: 'Europe/Brussels',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }).format(new Date(report.report_date + 'T12:00:00'));
+
+    const time = new Intl.DateTimeFormat('nl-BE', {
+      timeZone: 'Europe/Brussels',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(report.reported_at));
+
+    line.textContent = date + ' om ' + time + ' – ' + report.owner;
+    list.append(line);
+  });
+}
+
+$('no-hay-button').addEventListener('click', async () => {
+  const owner = $('owner').value.trim();
+
+  if (!owner) {
+    say('Vul eerst je naam in.', true);
+    $('owner').focus();
+    return;
+  }
+
+  await loadNoHayReports();
+
+  if ($('no-hay-button').disabled) {
+    return;
   }
 
   $('no-hay-button').disabled = true;
@@ -280,6 +370,7 @@ return;
 
 loadNoHayReports();
 setInterval(loadNoHayReports, 30000);
+
 $('today-date').textContent = new Intl.DateTimeFormat('nl-BE', {
   timeZone: 'Europe/Brussels',
   weekday: 'long',
