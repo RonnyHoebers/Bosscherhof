@@ -140,7 +140,26 @@ input {
   </section>
 
   <section class="panel">
-    <h2>Overzicht vandaag</h2>
+   <section class="panel no-print">
+    <h2>Controle hooi</h2>
+
+    <button
+      id="no-hay-button"
+      type="button"
+      disabled
+      style="background:#b42318;color:white;width:100%;padding:20px;border:0;border-radius:12px;font-size:20px;font-weight:bold;">
+      GEEN HOOI
+    </button>
+
+    <p id="no-hay-status">
+      Controle van de hooiregistratie wordt geladen...
+    </p>
+
+    <h3>Geen hooi deze maand</h3>
+    <p id="no-hay-count">0 meldingen</p>
+
+    <div id="no-hay-list"></div>
+  </section> <h2>Overzicht vandaag</h2>
     <div id="today-date"></div>
     <div id="today-list">Overzicht laden...</div>
     <div class="notice">
@@ -241,7 +260,27 @@ function say(text, error = false) {
   $('message').textContent = text;
   $('message').style.color = error ? '#a32e20' : '#24613b';
 }
+return;
+  }
 
+  $('no-hay-button').disabled = true;
+
+  const { error } = await db.from('no_hay_reports').insert({
+    report_date: localDate(),
+    owner: owner
+  });
+
+  if (error) {
+    say('Melding niet opgeslagen. Controleer de registratie.', true);
+  } else {
+    say('Melding GEEN HOOI opgeslagen.');
+  }
+
+  await loadNoHayReports();
+});
+
+loadNoHayReports();
+setInterval(loadNoHayReports, 30000);
 $('today-date').textContent = new Intl.DateTimeFormat('nl-BE', {
   timeZone: 'Europe/Brussels',
   weekday: 'long',
