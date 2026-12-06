@@ -555,7 +555,9 @@ $('print').addEventListener('click', async () => {
   }
 
   $('monthly-panel').hidden = false;
+  setTimeout(() => {
   window.print();
+}, 500);
 });
 
 loadToday();
