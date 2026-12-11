@@ -514,6 +514,17 @@ $('print').addEventListener('click', async () => {
     return;
   }
 
+ const { data: noHayReports, error: noHayError } = await db
+  .from('no_hay_reports')
+  .select('report_date, reported_at, owner')
+  .gte('report_date', start)
+  .lte('report_date', end)
+  .order('report_date');
+
+if (noHayError) {
+  say('Meldingen GEEN HOOI konden niet geladen worden.', true);
+  return;
+}
   $('month-title').textContent =
     'Maandoverzicht – ' +
     new Intl.DateTimeFormat('nl-BE', {
@@ -555,32 +566,115 @@ $('print').addEventListener('click', async () => {
   }
 
   $('monthly-panel').hidden = false;
-  const pdf = new jsPDF();
-let y = 20;
-
-pdf.setFontSize(18);
-pdf.text($('month-title').textContent, 15, y);
-y += 15;
-
-pdf.setFontSize(11);
-
-document.querySelectorAll('#monthly-list .status').forEach(box => {
-  if (y > 270) {
-    pdf.addPage();
-    y = 20;
-  }
-
-  const lines = box.innerText.split('\n');
-
-  lines.forEach(line => {
-    pdf.text(line, 15, y);
-    y += 7;
-  });
-
-  y += 4;
+const pdf = new jsPDF({
+  orientation: 'portrait',
+  unit: 'mm',
+  format: 'a4'
 });
 
-pdf.save('Bosscherhof-maandoverzicht.pdf');
+const left = 10;
+const top = 30;
+const rowHeight = 6;
+const widths = [25, 55, 55, 55];
+const headers = ['Dag', 'Ochtend', 'Hooi', 'Avond'];
+
+pdf.setFont('helvetica', 'bold');
+pdf.setFontSize(16);
+pdf.text('BOSSCHERHOF', 105, 13, { align: 'center' });
+pdf.setFont('helvetica', 'normal');
+pdf.setFontSize(10);
+pdf.text($('month-title').textContent, 105, 21, { align: 'center' });
+
+let x = left;
+let y = top;
+
+pdf.setFillColor(230, 235, 230);
+pdf.setFont('helvetica', 'bold');
+pdf.setFontSize(8);
+
+headers.forEach((header, i) => {
+  pdf.rect(x, y, widths[i], 7, 'FD');
+  pdf.text(header, x + 2, y + 4.7);
+  x += widths[i];
+});
+
+y += 7;
+
+for (let day = 1; day <= lastDay; day++) {
+  const date = month + '-' + String(day).padStart(2, '0');
+  const records = (data || []).filter(
+    item => item.feeding_date === date
+  );
+  const noHay = (noHayReports || []).find(
+    item => item.report_date === date
+  );
+
+  const dayLabel = new Intl.DateTimeFormat('nl-BE', {
+    weekday: 'short',
+    day: '2-digit'
+  }).format(new Date(date + 'T12:00:00'));
+
+  const cells = [
+    dayLabel,
+    ...feeds.map(feed => {
+      const record = records.find(
+        item => item.feed_type === feed.key
+      );
+
+      if (feed.key === 'hay' && noHay) {
+        const time = new Intl.DateTimeFormat('nl-BE', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Europe/Brussels'
+        }).format(new Date(noHay.reported_at));
+
+        return 'GEEN HOOI ' + time + ' ' + noHay.owner;
+      }
+
+      return record
+        ? showTime(record.feeding_time) + ' ' + record.owner
+        : 'Niet bevestigd';
+    })
+  ];
+
+  x = left;
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7);
+
+  cells.forEach((cell, i) => {
+    pdf.setDrawColor(200);
+    pdf.rect(x, y, widths[i], rowHeight);
+
+    if (i === 2 && noHay) {
+      pdf.setTextColor(200, 0, 0);
+      pdf.setFont('helvetica', 'bold');
+    } else {
+      pdf.setTextColor(40, 40, 40);
+    }
+
+    pdf.text(String(cell), x + 2, y + 4, {
+      maxWidth: widths[i] - 4
+    });
+
+    x += widths[i];
+  });
+
+  y += rowHeight;
+}
+
+pdf.setTextColor(40, 40, 40);
+pdf.setFont('helvetica', 'bold');
+pdf.setFontSize(9);
+
+const noHayCount = (noHayReports || []).length;
+
+pdf.text(
+  'GEEN HOOI deze maand: ' + noHayCount + ' melding(en)',
+  left,
+  y + 9
+);
+
+pdf.save('Bosscherhof-maandrapport-' + month + '.pdf');  
 });
 
 loadToday();
