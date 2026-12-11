@@ -593,11 +593,14 @@ pdf.setFont('helvetica', 'bold');
 pdf.setFontSize(10);
 
 headers.forEach((header, i) => {
+  pdf.setFillColor(230, 235, 230);
+  pdf.setTextColor(0, 0, 0);
   pdf.rect(x, y, widths[i], 7, 'FD');
-  pdf.text(header, x + 2, y + 4.7);
+  pdf.text(header, x + 2, y + 4.7, {
+    maxWidth: widths[i] - 4
+  });
   x += widths[i];
 });
-
 y += 7;
 
 for (let day = 1; day <= lastDay; day++) {
