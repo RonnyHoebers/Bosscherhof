@@ -575,8 +575,8 @@ const pdf = new jsPDF({
 const left = 10;
 const top = 30;
 const rowHeight = 6;
-const widths = [25, 55, 55, 55];
-const headers = ['Dag', 'Ochtend', 'Hooi', 'Avond'];
+const widths = [20, 57, 56, 57];
+const headers = ['Dag', 'Ochtendbrokken', 'Hooi', 'Avondbrokken'];
 
 pdf.setFont('helvetica', 'bold');
 pdf.setFontSize(16);
@@ -590,7 +590,7 @@ let y = top;
 
 pdf.setFillColor(230, 235, 230);
 pdf.setFont('helvetica', 'bold');
-pdf.setFontSize(8);
+pdf.setFontSize(10);
 
 headers.forEach((header, i) => {
   pdf.rect(x, y, widths[i], 7, 'FD');
@@ -639,7 +639,7 @@ for (let day = 1; day <= lastDay; day++) {
 
   x = left;
   pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(7);
+  pdf.setFontSize(9);
 
   cells.forEach((cell, i) => {
     pdf.setDrawColor(200);
